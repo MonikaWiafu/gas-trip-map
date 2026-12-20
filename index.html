@@ -98,6 +98,7 @@ a{color:var(--red)}
 .mapwrap{position:relative;height:100%}
 #locate{position:absolute;right:12px;bottom:28px;z-index:900;box-shadow:0 3px 0 #1b1714;background:#fff;color:#1b1714;border:2px solid #1b1714;display:flex;gap:6px;align-items:center}
 .leaflet-container{font-family:Figtree,sans-serif}
+.leaflet-tile-pane{filter:saturate(.75) contrast(1.05)}
 @keyframes flick{0%{opacity:.4}100%{opacity:1}}
 .tick{animation:flick .25s ease-out}
 @media(max-width:800px){
@@ -188,7 +189,7 @@ a{color:var(--red)}
       <p class="note">Without a key, stations come from OpenStreetMap and you type the price. With a key (Places API (New) turned on), prices load from Google. The key is saved only in this browser. <a href="https://developers.google.com/maps/documentation/places/web-service/get-api-key" target="_blank" rel="noopener">How to get a key</a>.</p>
     </div>
   </details>
-  <p class="note">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>. Routing by OSRM. Estimates only.</p>
+  <p class="note">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Routing by OSRM. Estimates only.</p>
   </div>
 </aside>
 <div class="mapwrap">
@@ -212,7 +213,9 @@ const L_PER_GAL=3.785411784, KM_PER_MI=1.609344;
 
 // ---------- Map ----------
 const map=L.map('map',{zoomControl:true}).setView(store.get('view',[39.5,-98.35]),store.get('zoom',4));
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+const TILES=[['https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}],['https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap, HOT'}],['https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',{subdomains:'abcd',maxZoom:19,attribution:'© OpenStreetMap © CARTO'}]];
+let tileI=0,tileErr=0,tileOk=0,base=L.tileLayer(...TILES[0]).addTo(map);
+const hookTiles=()=>{base.on('tileload',()=>tileOk++);base.on('tileerror',()=>{if(++tileErr>=4&&tileOk===0&&tileI<TILES.length-1){map.removeLayer(base);tileI++;tileErr=0;base=L.tileLayer(...TILES[tileI]).addTo(map);hookTiles()}})};hookTiles();
 map.on('moveend',()=>{const c=map.getCenter();store.set('view',[c.lat,c.lng]);store.set('zoom',map.getZoom())});
 const pinIcon=(c,t)=>L.divIcon({className:'pin',html:`<div style="background:${c}"><span>${t}</span></div>`,iconSize:[34,34],iconAnchor:[17,40]});
 const mk={start:null,end:null};
