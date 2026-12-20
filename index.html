@@ -3,74 +3,111 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d7261e">
 <title>Gas trip map</title>
 <meta name="description" content="Tap a start and destination on the map, see live gas prices near your start, and get the fuel cost of the trip.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Figtree:wght@400;600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#5b6472,#9aa4b2);--line:light-dark(#e3e6ea,#262c35);--card:light-dark(#f5f7f9,#161b22);--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a}
+:root{color-scheme:light dark;
+ --red:#d7261e;--red2:#a5150f;--cream:light-dark(#fbf7f0,#16130f);--steel:light-dark(#e9e5dd,#24201b);--ink:light-dark(#1b1714,#f4efe7);--mute:light-dark(#6b6259,#a99f93);--line:light-dark(#d9d2c6,#3a332b);
+ --lcd:#c9d8b4;--lcdink:#1f2a17;--lcdoff:rgba(31,42,23,.13);--go:#0f8a4b;--yel:#ffc629;--panel:light-dark(#ffffff,#1e1a16)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden}
-#app{display:grid;grid-template-columns:400px 1fr;height:100dvh}
-#map{height:100%;z-index:0}
-aside{overflow-y:auto;border-right:1px solid var(--line);padding:16px 18px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
-h1{font-size:32px;line-height:1.05;margin:4px 0 0;font-weight:800;letter-spacing:-.01em}
-.sub{color:var(--mute);margin:0;font-size:15px}
-label{font-size:13px;font-weight:600;color:var(--mute);display:block;margin-bottom:4px}
+body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden}
+#app{display:grid;grid-template-columns:420px 1fr;height:100dvh}
+#map{height:100%;z-index:0;background:var(--steel)}
+aside{overflow-y:auto;display:flex;flex-direction:column;background:var(--cream);border-right:6px solid var(--red)}
+.canopy{background:var(--red);color:#fff;padding:18px 20px 14px;position:relative;box-shadow:inset 0 -8px 0 #fff,inset 0 -14px 0 var(--red2)}
+.canopy h1{font:400 40px/1 Anton,Impact,sans-serif;margin:0;letter-spacing:.01em;text-transform:uppercase}
+.canopy p{margin:6px 0 10px;font-size:15px;opacity:.92}
+.body{padding:16px 18px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+label,.lbl{font:400 13px/1.2 Anton,Impact,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);display:block;margin-bottom:6px}
 input,select,button{font:inherit;font-size:16px;color:var(--ink)}
-input,select{width:100%;height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 12px}
-input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
-button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer;font-weight:600}
-button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
-button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input,select{width:100%;height:46px;border:2px solid var(--line);background:var(--panel);border-radius:8px;padding:0 12px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
+button{height:46px;border-radius:8px;border:2px solid var(--line);background:var(--panel);padding:0 14px;cursor:pointer;font-weight:800}
+button.on{background:var(--ink);color:var(--cream);border-color:var(--ink)}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.pt{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;position:relative}
-.dot{width:22px;height:22px;border-radius:50%;border:4px solid var(--bg);box-shadow:0 0 0 2px currentColor;background:currentColor;justify-self:center}
-.s{color:var(--green)}.e{color:var(--red)}
-.pick{width:44px;padding:0;display:grid;place-items:center}
-.sugg{position:absolute;left:36px;right:52px;top:46px;background:var(--bg);border:1px solid var(--line);border-radius:10px;z-index:1000;box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden}
-.sugg div{padding:10px 12px;cursor:pointer;font-size:14px;border-bottom:1px solid var(--line)}
-.sugg div:hover,.sugg div.act{background:var(--card)}
-.hint{font-size:14px;color:var(--mute);background:var(--card);border-radius:10px;padding:10px 12px;margin:0}
-.hint b{color:var(--ink)}
-.total{background:var(--blue);color:#fff;border-radius:14px;padding:16px 18px}
-.total .big{font-size:48px;font-weight:800;line-height:1}
-.total .lab{font-size:14px;opacity:.85}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
-.stats div{background:rgba(255,255,255,.14);border-radius:10px;padding:8px}
-.stats b{display:block;font-size:18px}
-.stats span{font-size:13px;opacity:.85}
-.seg{display:flex;gap:6px;flex-wrap:wrap}
-.seg button{flex:1}
-h2{font-size:18px;margin:4px 0 0;font-weight:800}
-#stations{display:flex;flex-direction:column;gap:6px}
-.st{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--bg);text-align:left;height:auto;font-weight:400}
-.st.sel{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue)}
+.trip{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.pt{display:grid;grid-template-columns:30px minmax(0,1fr) 46px;gap:8px;align-items:center;position:relative}
+.tag{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;color:#fff;font:400 16px/1 Anton,sans-serif}
+.tag.s{background:var(--go)}.tag.e{background:var(--ink);color:var(--cream)}
+.pick{width:46px;padding:0;display:grid;place-items:center}
+.pick svg{width:22px;height:22px}
+.sugg{position:absolute;left:38px;right:54px;top:50px;background:var(--panel);border:2px solid var(--ink);border-radius:8px;z-index:1000;box-shadow:0 10px 24px rgba(0,0,0,.22);overflow:hidden}
+.sugg div{padding:11px 12px;cursor:pointer;font-size:15px;border-bottom:1px solid var(--line)}
+.sugg div:hover,.sugg div.act{background:var(--steel)}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;height:40px;font-size:14px}
+/* pump face */
+.pump{background:linear-gradient(var(--steel),var(--steel));border:3px solid var(--ink);border-radius:16px;padding:14px;box-shadow:0 6px 0 var(--ink)}
+.pump .brand{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.pump .brand b{font:400 18px/1 Anton,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.pump .brand span{font-size:13px;color:var(--mute);font-weight:600}
+.win{background:var(--lcd);color:var(--lcdink);border:3px solid #2a2622;border-radius:8px;padding:8px 12px;box-shadow:inset 0 3px 10px rgba(0,0,0,.25);position:relative}
+.win+.win{margin-top:8px}
+.win small{font:400 12px/1 Anton,sans-serif;letter-spacing:.1em;text-transform:uppercase;opacity:.75;display:block}
+.seg7{font-family:"Share Tech Mono",ui-monospace,monospace;text-align:right;line-height:1;position:relative;white-space:nowrap}
+.seg7::before{content:attr(data-ghost);position:absolute;right:0;color:var(--lcdoff)}
+.seg7 i{position:relative;font-style:normal}
+.big{font-size:58px}
+.mid{font-size:30px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.pair .win{margin:0}
+.trip-meta{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-weight:800;font-size:15px;flex-wrap:wrap}
+.trip-meta span{color:var(--mute);font-weight:600}
+#split{margin-top:6px;font-size:14px;color:var(--mute);font-weight:600}
+/* grade buttons */
+.grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.gr{height:auto;padding:8px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;border-width:2px;background:var(--panel)}
+.gr b{font:400 26px/1 Anton,sans-serif}
+.gr span{font-size:12px;font-weight:600;color:var(--mute)}
+.gr.on{background:var(--yel);border-color:var(--ink);color:#1b1714}
+.gr.on span{color:#1b1714}
+.gr.dsl b{color:var(--go)}.gr.dsl.on b{color:#1b1714}
+h2{font:400 24px/1 Anton,sans-serif;text-transform:uppercase;letter-spacing:.02em;margin:0}
+.note{font-size:14px;color:var(--mute);margin:6px 0 0}
+#stations{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.st{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 10px 10px 12px;border:2px solid var(--line);border-radius:10px;cursor:pointer;background:var(--panel);text-align:left;height:auto;font-weight:400}
+.st.sel{border-color:var(--ink);box-shadow:4px 4px 0 var(--ink)}
 .st small{color:var(--mute);display:block;font-size:13px}
-.st .p{font-weight:800;font-size:18px}
-.st .p.none{color:var(--mute);font-weight:600;font-size:14px}
-details{border-top:1px solid var(--line);padding-top:10px}
-summary{cursor:pointer;font-weight:600}
-.note{font-size:13px;color:var(--mute)}
-a{color:var(--blue)}
+.st b{font-size:16px}
+.st .p{font-family:"Share Tech Mono",monospace;font-size:22px;background:var(--lcd);color:var(--lcdink);padding:4px 8px;border-radius:6px;border:2px solid #2a2622}
+.st .p.none{font-family:Figtree,sans-serif;background:none;border:0;color:var(--mute);font-weight:600;font-size:13px}
+.st .low{display:inline-block;background:var(--yel);color:#1b1714;font-size:11px;font-weight:800;padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:2px;text-transform:uppercase}
+details{border-top:2px dashed var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:800}
+a{color:var(--red)}
+/* map markers */
 .pin{background:none;border:none}
-.pin div{width:22px;height:22px;border-radius:50%;border:4px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45)}
+.pin div{width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:grid;place-items:center}
+.pin div span{transform:rotate(45deg);color:#fff;font:400 16px/1 Anton,sans-serif}
 .gas{background:none;border:none}
-.gas div{background:#fff;color:#111;border:2px solid #111;border-radius:8px;font:800 13px/1 Figtree,sans-serif;padding:4px 6px;white-space:nowrap;transform:translate(-50%,-100%);display:inline-block;box-shadow:0 2px 6px rgba(0,0,0,.3)}
-.gas.cheap div{background:var(--amber)}
-.gas.sel div{background:var(--blue);color:#fff;border-color:var(--blue)}
-.gas.np div{color:#666;font-weight:600}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:2000;display:none;max-width:90vw}
-#mode{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:900;background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:14px;font-weight:600;pointer-events:none;white-space:nowrap}
+.gas div{transform:translate(-50%,-100%);display:inline-flex;flex-direction:column;align-items:stretch;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));cursor:pointer}
+.gas div b{background:var(--red);color:#fff;font:400 10px/1 Anton,sans-serif;letter-spacing:.08em;padding:3px 6px 2px;border-radius:5px 5px 0 0;text-align:center;text-transform:uppercase;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gas div em{background:#1b1714;color:#ffd84a;font:400 17px/1 "Share Tech Mono",monospace;font-style:normal;padding:3px 7px 4px;border-radius:0 0 5px 5px;text-align:center}
+.gas div::after{content:"";align-self:center;width:4px;height:8px;background:#1b1714}
+.gas.cheap div b{background:var(--go)}
+.gas.sel div em{background:var(--yel);color:#1b1714}
+.gas.np div em{color:#bbb;font-size:13px;font-family:Figtree,sans-serif;font-weight:600}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1b1714;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;font-weight:600;z-index:2000;display:none;max-width:90vw;border-left:6px solid var(--yel)}
+#mode{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:900;background:var(--yel);color:#1b1714;padding:8px 16px;border-radius:999px;font-size:14px;font-weight:800;pointer-events:none;white-space:nowrap;border:2px solid #1b1714;box-shadow:0 3px 0 #1b1714}
 .mapwrap{position:relative;height:100%}
-#locate{position:absolute;right:12px;bottom:24px;z-index:900;box-shadow:0 2px 8px rgba(0,0,0,.25);background:var(--bg)}
+#locate{position:absolute;right:12px;bottom:28px;z-index:900;box-shadow:0 3px 0 #1b1714;background:#fff;color:#1b1714;border:2px solid #1b1714;display:flex;gap:6px;align-items:center}
+.leaflet-container{font-family:Figtree,sans-serif}
+@keyframes flick{0%{opacity:.4}100%{opacity:1}}
+.tick{animation:flick .25s ease-out}
 @media(max-width:800px){
-  #app{grid-template-columns:1fr;grid-template-rows:52dvh minmax(0,1fr)}
+  #app{grid-template-columns:1fr;grid-template-rows:50dvh minmax(0,1fr)}
   .mapwrap{order:-1}
-  aside{border-right:0;border-top:1px solid var(--line)}
-  h1{font-size:26px}
+  aside{border-right:0;border-top:6px solid var(--red)}
+  .canopy{padding:12px 16px 12px}
+  .canopy h1{font-size:30px}
+  .canopy p{display:none}
+  .big{font-size:50px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -78,48 +115,60 @@ a{color:var(--blue)}
 <body>
 <div id="app">
 <aside>
-  <div>
+  <header class="canopy">
     <h1>Gas trip map</h1>
-    <p class="sub">Tap the map to set your start and destination. Prices come from stations near your start.</p>
-  </div>
-
-  <div class="pt">
-    <span class="dot s" aria-hidden="true"></span>
-    <input id="startQ" placeholder="Start: search or tap map" autocomplete="off" aria-label="Start address">
-    <button class="pick" id="pickStart" title="Pick start on map" aria-label="Pick start on map">◎</button>
-    <div class="sugg" id="startS" hidden></div>
-  </div>
-  <div class="pt">
-    <span class="dot e" aria-hidden="true"></span>
-    <input id="endQ" placeholder="Destination: search or tap map" autocomplete="off" aria-label="Destination address">
-    <button class="pick" id="pickEnd" title="Pick destination on map" aria-label="Pick destination on map">◎</button>
-    <div class="sugg" id="endS" hidden></div>
-  </div>
-  <div class="seg">
-    <button id="swap">Swap</button>
-    <button id="rt">Round trip</button>
-    <button id="clear">Clear</button>
-  </div>
-
-  <div class="total" id="total">
-    <div class="lab">Trip fuel cost</div>
-    <div class="big" id="cost">$0.00</div>
-    <div class="stats">
-      <div><b id="dist">–</b><span id="distU">miles</span></div>
-      <div><b id="time">–</b><span>drive time</span></div>
-      <div><b id="fuel">–</b><span id="fuelU">gallons</span></div>
+    <p>Tap the map for your start and destination. Prices come from stations near where you start.</p>
+  </header>
+  <div class="body">
+  <div class="trip">
+    <div class="pt">
+      <span class="tag s" aria-hidden="true">A</span>
+      <input id="startQ" placeholder="Start: search or tap the map" autocomplete="off" aria-label="Start address">
+      <button class="pick" id="pickStart" title="Pick start on map" aria-label="Pick start on map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+      <div class="sugg" id="startS" hidden></div>
     </div>
-    <div class="lab" id="split" style="margin-top:10px"></div>
+    <div class="pt">
+      <span class="tag e" aria-hidden="true">B</span>
+      <input id="endQ" placeholder="Destination: search or tap the map" autocomplete="off" aria-label="Destination address">
+      <button class="pick" id="pickEnd" title="Pick destination on map" aria-label="Pick destination on map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+      <div class="sugg" id="endS" hidden></div>
+    </div>
+    <div class="seg">
+      <button id="swap">⇅ Swap</button>
+      <button id="rt">Round trip</button>
+      <button id="clear">Clear</button>
+    </div>
+  </div>
+
+  <section class="pump" id="total">
+    <div class="brand"><b>Trip total</b><span id="gradeName">Regular</span></div>
+    <div class="win"><small>Total sale</small><div class="seg7 big" id="costW" data-ghost="$888.88"><i id="cost">$0.00</i></div></div>
+    <div class="pair">
+      <div class="win"><small id="fuelU">Gallons</small><div class="seg7 mid" data-ghost="888.8"><i id="fuel">0.0</i></div></div>
+      <div class="win"><small id="priceU">Price / gal</small><div class="seg7 mid" data-ghost="8.888"><i id="ppu">0.000</i></div></div>
+    </div>
+    <div class="trip-meta"><div><span id="distU">Miles</span> <b id="dist">–</b></div><div><span>Drive</span> <b id="time">–</b></div></div>
+    <div id="split"></div>
+  </section>
+
+  <div>
+    <span class="lbl">Fuel grade</span>
+    <div class="grades" id="grades">
+      <button class="gr" data-g="REGULAR_UNLEADED"><b>87</b><span>Regular</span></button>
+      <button class="gr" data-g="MIDGRADE"><b>89</b><span>Mid</span></button>
+      <button class="gr" data-g="PREMIUM"><b>93</b><span>Premium</span></button>
+      <button class="gr dsl" data-g="DIESEL"><b>D</b><span>Diesel</span></button>
+    </div>
+    <select id="grade" hidden><option value="REGULAR_UNLEADED">Regular</option><option value="MIDGRADE">Midgrade</option><option value="PREMIUM">Premium</option><option value="DIESEL">Diesel</option></select>
   </div>
 
   <div class="row">
-    <div><label for="eff" id="effL">Fuel economy (mpg)</label><input id="eff" type="number" inputmode="decimal" min="1" step="0.1" value="25"></div>
-    <div><label for="price" id="priceL">Gas price ($/gal)</label><input id="price" type="number" inputmode="decimal" min="0" step="0.001" value="3.199"></div>
+    <div><label for="eff" id="effL">Your mpg</label><input id="eff" type="number" inputmode="decimal" min="1" step="0.1" value="25"></div>
+    <div><label for="price" id="priceL">Price ($/gal)</label><input id="price" type="number" inputmode="decimal" min="0" step="0.001" value="3.199"></div>
   </div>
   <div class="row">
-    <div><label for="grade">Fuel type</label>
-      <select id="grade"><option value="REGULAR_UNLEADED">Regular</option><option value="MIDGRADE">Midgrade</option><option value="PREMIUM">Premium</option><option value="DIESEL">Diesel</option><option value="E85">E85</option></select></div>
     <div><label for="ppl">Split between</label><input id="ppl" type="number" inputmode="numeric" min="1" step="1" value="1"></div>
+    <div></div>
   </div>
 
   <div>
@@ -139,12 +188,13 @@ a{color:var(--blue)}
       <p class="note">Without a key, stations come from OpenStreetMap and you type the price. With a key (Places API (New) turned on), prices load from Google. The key is saved only in this browser. <a href="https://developers.google.com/maps/documentation/places/web-service/get-api-key" target="_blank" rel="noopener">How to get a key</a>.</p>
     </div>
   </details>
-  <p class="note">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Routing by OSRM. Estimates only.</p>
+  <p class="note">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>. Routing by OSRM. Estimates only.</p>
+  </div>
 </aside>
 <div class="mapwrap">
   <div id="map"></div>
   <div id="mode">Tap the map to set your start</div>
-  <button id="locate">Use my location</button>
+  <button id="locate"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg>Use my location</button>
 </div>
 </div>
 <div id="toast" role="status"></div>
@@ -162,9 +212,9 @@ const L_PER_GAL=3.785411784, KM_PER_MI=1.609344;
 
 // ---------- Map ----------
 const map=L.map('map',{zoomControl:true}).setView(store.get('view',[39.5,-98.35]),store.get('zoom',4));
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:'© OpenStreetMap © CARTO'}).addTo(map);
 map.on('moveend',()=>{const c=map.getCenter();store.set('view',[c.lat,c.lng]);store.set('zoom',map.getZoom())});
-const pinIcon=c=>L.divIcon({className:'pin',html:`<div style="background:${c}"></div>`,iconSize:[22,22],iconAnchor:[11,11]});
+const pinIcon=(c,t)=>L.divIcon({className:'pin',html:`<div style="background:${c}"><span>${t}</span></div>`,iconSize:[34,34],iconAnchor:[17,40]});
 const mk={start:null,end:null};
 let routeLine=null; const gasLayer=L.layerGroup().addTo(map);
 
@@ -174,7 +224,7 @@ function setMode(){const m=$('mode');
 
 function setPoint(which,lat,lng,label){
   S[which]={lat,lng,label:label||`${lat.toFixed(5)}, ${lng.toFixed(5)}`};
-  if(!mk[which]){mk[which]=L.marker([lat,lng],{icon:pinIcon(which==='start'?'#00a05a':'#e6261f'),draggable:true}).addTo(map);
+  if(!mk[which]){mk[which]=L.marker([lat,lng],{icon:pinIcon(which==='start'?'#0f8a4b':'#1b1714',which==='start'?'A':'B'),draggable:true}).addTo(map);
     mk[which].on('dragend',e=>{const p=e.target.getLatLng();setPoint(which,p.lat,p.lng)})}
   else mk[which].setLatLng([lat,lng]);
   $(which==='start'?'startQ':'endQ').value=S[which].label;
@@ -217,8 +267,8 @@ async function route(){
     if(S.start!==a||S.end!==b)return;
     if(j.code!=='Ok'||!j.routes.length){toast('No driving route found between those points');return}
     const rt=j.routes[0];S.route={m:rt.distance,s:rt.duration};
-    routeLine=L.geoJSON(rt.geometry,{style:{color:'#0a5cff',weight:6,opacity:.85}}).addTo(map);
-    map.fitBounds(routeLine.getBounds(),{padding:[40,40]});calc();
+    routeLine=L.layerGroup([L.geoJSON(rt.geometry,{style:{color:'#ffffff',weight:11,opacity:1}}),L.geoJSON(rt.geometry,{style:{color:'#d7261e',weight:6,opacity:1}}),L.geoJSON(rt.geometry,{style:{color:'#ffffff',weight:1.5,opacity:.9,dashArray:'8 10'}})]).addTo(map);
+    map.fitBounds(L.geoJSON(rt.geometry).getBounds(),{padding:[50,50]});calc();
   }catch{toast('Routing service is unavailable, try again in a moment')}
 }
 
@@ -269,11 +319,11 @@ function renderStations(autopick){
   const os=$('openSet');if(os)os.onclick=e=>{e.preventDefault();$('settings').open=true;$('gkey').focus()};
   const fmt=s=>{const p=stPrice(s);if(p==null)return'<span class="p none">no price</span>';return`<span class="p">${priceStr(p,s.cur)}</span>`};
   const distStr=m=>metric?(m/1000).toFixed(1)+' km':(m/1609.344).toFixed(1)+' mi';
-  $('stations').innerHTML=S.stations.map(s=>`<button class="st${S.selected===s.id?' sel':''}" data-id="${esc(s.id)}"><span><b>${esc(s.name)}</b><small>${esc(distStr(s.d))}${s.addr?' · '+esc(s.addr):''}${s.upd&&stPrice(s)!=null?' · '+esc(ago(s.upd)):''}</small></span>${fmt(s)}</button>`).join('');
+  $('stations').innerHTML=S.stations.map(s=>`<button class="st${S.selected===s.id?' sel':''}" data-id="${esc(s.id)}"><span><b>${esc(s.name)}</b>${cheapest&&s.id===cheapest.id?'<span class="low">Lowest</span>':''}<small>${esc(distStr(s.d))}${s.addr?' · '+esc(s.addr):''}${s.upd&&stPrice(s)!=null?' · '+esc(ago(s.upd)):''}</small></span>${fmt(s)}</button>`).join('');
   gasLayer.clearLayers();
   for(const s of S.stations){const p=stPrice(s);const cls=['gas',s.id===S.selected?'sel':'',cheapest&&s.id===cheapest.id?'cheap':'',p==null?'np':''].join(' ');
-    const txt=p==null?'⛽':priceStr(p,s.cur);
-    L.marker([s.lat,s.lng],{icon:L.divIcon({className:cls,html:`<div>${esc(txt)}</div>`,iconSize:[0,0]}),zIndexOffset:s.id===S.selected?1000:0}).on('click',()=>selectStation(s.id)).bindTooltip(s.name).addTo(gasLayer)}
+    const txt=p==null?'no price':priceStr(p,s.cur);
+    L.marker([s.lat,s.lng],{icon:L.divIcon({className:cls,html:`<div><b>${esc(s.name)}</b><em>${esc(txt)}</em></div>`,iconSize:[0,0]}),zIndexOffset:s.id===S.selected?1000:0}).on('click',()=>selectStation(s.id)).addTo(gasLayer)}
 }
 function priceStr(p,cur){const sym=cur==='USD'||cur==='CAD'?'$':cur==='EUR'?'€':cur==='GBP'?'£':'';
   // Google gives per-gallon in the US, per-litre elsewhere.
@@ -287,24 +337,31 @@ function selectStation(id,auto){const s=S.stations.find(x=>x.id===id);if(!s)retu
 $('stations').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)selectStation(b.dataset.id)});
 
 // ---------- Cost ----------
+const lcd=(id,t)=>{const e=$(id);e.textContent=t;e.parentElement.dataset.ghost=t.replace(/\d/g,'8')};
+let rollFrom={c:0,f:0},rollId=0;
+function roll(c,f){const id=++rollId,a={...rollFrom},t0=performance.now(),dur=matchMedia('(prefers-reduced-motion: reduce)').matches||Math.abs(c-a.c)<0.005?0:Math.min(1400,400+Math.abs(c-a.c)*40);
+  const step=now=>{if(id!==rollId)return;const k=dur?Math.min(1,(now-t0)/dur):1;const cc=a.c+(c-a.c)*k,ff=a.f+(f-a.f)*k;rollFrom={c:cc,f:ff};
+    lcd('cost','$'+cc.toFixed(2));lcd('fuel',ff.toFixed(1));if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
 function calc(){
   const metric=S.units==='metric';const eff=+$('eff').value,price=+$('price').value,ppl=Math.max(1,Math.round(+$('ppl').value||1));
-  $('effL').textContent=metric?'Fuel economy (L/100km)':'Fuel economy (mpg)';
-  $('priceL').textContent=metric?'Fuel price (per litre)':'Gas price ($/gal)';
-  $('distU').textContent=metric?'km':'miles';$('fuelU').textContent=metric?'litres':'gallons';
-  if(!S.route){$('cost').textContent='$0.00';$('dist').textContent='–';$('time').textContent='–';$('fuel').textContent='–';
+  $('effL').textContent=metric?'L / 100 km':'Your mpg';
+  $('priceL').textContent=metric?'Price (per litre)':'Price ($/gal)';
+  $('distU').textContent=metric?'Km':'Miles';$('fuelU').textContent=metric?'Litres':'Gallons';$('priceU').textContent=metric?'Price / litre':'Price / gal';
+  lcd('ppu',price>0?price.toFixed(3):'0.000');$('gradeName').textContent=GRADE_NAMES[$('grade').value]||'';
+  if(!S.route){roll(0,0);$('dist').textContent='–';$('time').textContent='–';
     $('split').textContent=!S.start?'Tap the map to set your start.':!S.end?'Now tap your destination.':'Finding the route…';return}
   const k=S.round?2:1;const km=S.route.m/1000*k,mi=km/KM_PER_MI,sec=S.route.s*k;
   let fuel=0;if(eff>0)fuel=metric?km*eff/100:mi/eff;
   const cost=fuel*price;
-  $('cost').textContent='$'+cost.toFixed(2);
+  roll(cost,fuel);
   $('dist').textContent=(metric?km:mi).toFixed(mi<10?1:0);
   const h=Math.floor(sec/3600),m=Math.round(sec%3600/60);$('time').textContent=h?`${h}h ${m}m`:`${m}m`;
-  $('fuel').textContent=fuel.toFixed(1);
   $('split').textContent=(S.round?'Round trip. ':'One way. ')+(ppl>1?`$${(cost/ppl).toFixed(2)} each for ${ppl} people.`:'');
 }
 ['eff','price','ppl'].forEach(i=>$(i).addEventListener('input',()=>{store.set(i,$(i).value);calc()}));
-$('grade').addEventListener('change',()=>{store.set('grade',$('grade').value);renderStations(true)});
+const syncGrades=()=>document.querySelectorAll('.gr').forEach(b=>b.classList.toggle('on',b.dataset.g===$('grade').value));
+$('grades').addEventListener('click',e=>{const b=e.target.closest('.gr');if(!b)return;$('grade').value=b.dataset.g;$('grade').dispatchEvent(new Event('change'))});
+$('grade').addEventListener('change',()=>{store.set('grade',$('grade').value);syncGrades();calc();renderStations(true)});
 $('radius').addEventListener('change',()=>{store.set('radius',$('radius').value);loadStations()});
 $('gkey').addEventListener('change',()=>{store.set('gkey',$('gkey').value.trim());loadStations()});
 $('units').addEventListener('change',()=>{const nu=$('units').value;if(nu===S.units)return;
@@ -325,7 +382,7 @@ $('locate').onclick=()=>{if(!navigator.geolocation){toast('Location is not avail
 // ---------- Persist ----------
 function saveTrip(){store.set('trip',{start:S.start,end:S.end})}
 $('eff').value=store.get('eff',$('eff').value);$('price').value=store.get('price',$('price').value);$('ppl').value=store.get('ppl',$('ppl').value);
-$('grade').value=store.get('grade','REGULAR_UNLEADED');$('radius').value=store.get('radius','5000');$('gkey').value=store.get('gkey','');$('units').value=S.units;
+$('grade').value=store.get('grade','REGULAR_UNLEADED');if(!$('grade').value)$('grade').value='REGULAR_UNLEADED';syncGrades();$('radius').value=store.get('radius','5000');$('gkey').value=store.get('gkey','');$('units').value=S.units;
 $('rt').classList.toggle('on',S.round);
 const t=store.get('trip',{});
 if(t.start)setPoint('start',t.start.lat,t.start.lng,t.start.label);
